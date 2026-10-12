@@ -89,6 +89,20 @@ def login(request: UserLoginRequest, db: DatabaseService = Depends(get_db)):
         user=UserResponse(**user)
     )
 
+@router.post("/demo", response_model=TokenResponse, summary="Log in directly with seeded clinician demo account")
+def login_demo(db: DatabaseService = Depends(get_db)):
+    user = db.authenticate_user("clinician@clinexa.org", "Password123!")
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo account not initialized."
+        )
+    token = db.create_auth_token(user["id"])
+    return TokenResponse(
+        token=token,
+        user=UserResponse(**user)
+    )
+
 @router.get("/me", response_model=UserResponse, summary="Get current authenticated user profile")
 def get_profile(current_user: dict = Depends(get_current_user)):
     return UserResponse(**current_user)

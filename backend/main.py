@@ -53,7 +53,9 @@ def root():
     }
 
 
+@app.get("/health", tags=["health"])
 @app.get("/api/health", tags=["health"])
+@app.get("/api/v1/health", tags=["health"])
 def health_check():
     return {
         "status": "HEALTHY",
@@ -63,3 +65,4 @@ def health_check():
             "phenotype_normalizer": "READY"
         }
     }
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { X, Lock, Mail, User, Shield, Sparkles, AlertCircle } from 'lucide-react';
 
@@ -23,6 +23,17 @@ export default function AuthModal() {
   const [clinicalContext, setClinicalContext] = useState('');
   const [localError, setLocalError] = useState('');
 
+  // Close on Escape key press
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && showAuthModal) {
+        closeAuthModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showAuthModal, closeAuthModal]);
+
   if (!showAuthModal) return null;
 
   const handleSubmit = async (e) => {
@@ -41,7 +52,7 @@ export default function AuthModal() {
           email,
           password,
           display_name: displayName.trim(),
-          age: age ? parseInt(age) : null,
+          age: age ? parseInt(age, 10) : null,
           sex: sex || null,
           clinical_context: clinicalContext || null
         });
@@ -61,167 +72,206 @@ export default function AuthModal() {
   };
 
   return (
-    <div className="modal-backdrop" onClick={closeAuthModal}>
-      <div className="auth-modal-card" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close-btn" onClick={closeAuthModal} aria-label="Close modal">
-          <X size={20} />
-        </button>
-
+    <div
+      className="auth-modal-overlay"
+      onClick={closeAuthModal}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+    >
+      <div className="auth-modal-container" onClick={(e) => e.stopPropagation()}>
+        {/* 1. Dedicated Header Row: Brand, Close Button, Title & Description */}
         <div className="auth-modal-header">
-          <div className="auth-brand-badge">
-            <Shield size={20} className="text-secondary" />
-            <span>CLINEXA PORTAL</span>
+          <div className="auth-modal-brand-row">
+            <div className="auth-brand-badge">
+              <Shield size={16} className="text-secondary" />
+              <span>CLINEXA CLINICAL PORTAL</span>
+            </div>
+            <button
+              type="button"
+              className="auth-close-btn"
+              onClick={closeAuthModal}
+              aria-label="Close dialog"
+            >
+              <X size={20} />
+            </button>
           </div>
-          <h2>{authModalTab === 'login' ? 'Sign In to Your Workspace' : 'Create Personal Profile'}</h2>
-          <p className="auth-subtitle">
+
+          <h2 id="auth-modal-title" className="auth-modal-title">
+            {authModalTab === 'login' ? 'Sign In to Workspace' : 'Create Personal Profile'}
+          </h2>
+
+          <p className="auth-modal-desc">
             {authModalTab === 'login'
               ? 'Access your private screening history, symptom trends, and clinical reports.'
               : 'Secure, encrypted health records grounded in your personal screening journey.'}
           </p>
         </div>
 
-        {/* 1-Click Demo Action */}
-        <div className="demo-login-box">
-          <div className="demo-login-info">
-            <Sparkles size={18} className="text-secondary" />
-            <div>
-              <strong>Quick Demo Access:</strong>
-              <p>Explore as Dr. Alex Rivera (pre-loaded with historical screenings & symptoms)</p>
+        {/* Scrollable Form Body */}
+        <div className="auth-modal-body">
+          {/* 2. Clearly Separated Demo-Access Card (Secondary Action) */}
+          <div className="auth-demo-card">
+            <div className="auth-demo-info">
+              <div className="auth-demo-icon">
+                <Sparkles size={16} />
+              </div>
+              <div className="auth-demo-text">
+                <strong>Quick Clinician Demo Access</strong>
+                <span>Explore as Dr. Alex Rivera with pre-loaded screenings & symptoms</span>
+              </div>
             </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm auth-demo-btn"
+              onClick={handleDemoLogin}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Signing In...' : 'Log in as Dr. Alex Rivera (Demo)'}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={handleDemoLogin}
-            disabled={isLoading}
-          >
-            1-Click Demo Sign In
-          </button>
-        </div>
 
-        {/* Tab Switcher */}
-        <div className="auth-tabs">
-          <button
-            type="button"
-            className={`auth-tab ${authModalTab === 'login' ? 'active' : ''}`}
-            onClick={() => { setAuthModalTab('login'); setLocalError(''); }}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            className={`auth-tab ${authModalTab === 'register' ? 'active' : ''}`}
-            onClick={() => { setAuthModalTab('register'); setLocalError(''); }}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Errors */}
-        {(localError || authError) && (
-          <div className="alert-box alert-error">
-            <AlertCircle size={18} />
-            <span>{localError || authError}</span>
+          {/* 3. Tab Selector */}
+          <div className="auth-tab-bar" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authModalTab === 'login'}
+              className={`auth-tab-button ${authModalTab === 'login' ? 'active' : ''}`}
+              onClick={() => { setAuthModalTab('login'); setLocalError(''); }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authModalTab === 'register'}
+              className={`auth-tab-button ${authModalTab === 'register' ? 'active' : ''}`}
+              onClick={() => { setAuthModalTab('register'); setLocalError(''); }}
+            >
+              Create Account
+            </button>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit} className="auth-form">
-          {authModalTab === 'register' && (
-            <div className="form-group">
-              <label htmlFor="reg-name">Full Name / Preferred Display Name *</label>
-              <div className="input-with-icon">
-                <User size={16} className="input-icon" />
+          {/* Errors */}
+          {(localError || authError) && (
+            <div className="alert-box alert-error auth-alert">
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>{localError || authError}</span>
+            </div>
+          )}
+
+          {/* 4. Vertically stacked form with full-width fields */}
+          <form onSubmit={handleSubmit} className="auth-stacked-form">
+            {authModalTab === 'register' && (
+              <div className="auth-form-field">
+                <label htmlFor="reg-name" className="auth-form-label">Full Name / Preferred Display Name *</label>
+                <div className="auth-input-wrapper">
+                  <User size={16} className="auth-input-icon" />
+                  <input
+                    id="reg-name"
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    className="auth-input"
+                    placeholder="e.g. Dr. Sarah Jenkins"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="auth-form-field">
+              <label htmlFor="auth-email" className="auth-form-label">Email Address *</label>
+              <div className="auth-input-wrapper">
+                <Mail size={16} className="auth-input-icon" />
                 <input
-                  id="reg-name"
-                  type="text"
-                  placeholder="e.g. Sarah Jenkins"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username email"
+                  className="auth-input"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   required
                 />
               </div>
             </div>
-          )}
 
-          <div className="form-group">
-            <label htmlFor="auth-email">Email Address *</label>
-            <div className="input-with-icon">
-              <Mail size={16} className="input-icon" />
-              <input
-                id="auth-email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="auth-pwd">Password *</label>
-            <div className="input-with-icon">
-              <Lock size={16} className="input-icon" />
-              <input
-                id="auth-pwd"
-                type="password"
-                placeholder="At least 6 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-          </div>
-
-          {authModalTab === 'register' && (
-            <div className="form-row-2">
-              <div className="form-group">
-                <label htmlFor="reg-age">Age (Optional)</label>
+            <div className="auth-form-field">
+              <label htmlFor="auth-pwd" className="auth-form-label">Password *</label>
+              <div className="auth-input-wrapper">
+                <Lock size={16} className="auth-input-icon" />
                 <input
-                  id="reg-age"
-                  type="number"
-                  min="0"
-                  max="120"
-                  placeholder="e.g. 32"
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
+                  id="auth-pwd"
+                  name="password"
+                  type="password"
+                  autoComplete={authModalTab === 'login' ? 'current-password' : 'new-password'}
+                  className="auth-input"
+                  placeholder={authModalTab === 'login' ? 'Enter your password' : 'At least 6 characters'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
                 />
               </div>
-              <div className="form-group">
-                <label htmlFor="reg-sex">Biological Sex (Optional)</label>
-                <select
-                  id="reg-sex"
-                  value={sex}
-                  onChange={(e) => setSex(e.target.value)}
-                >
-                  <option value="">Select...</option>
-                  <option value="female">Female</option>
-                  <option value="male">Male</option>
-                  <option value="other">Other / Prefer not to say</option>
-                </select>
-              </div>
             </div>
-          )}
 
-          <button
-            type="submit"
-            className="btn btn-primary btn-block"
-            disabled={isLoading}
-          >
-            {isLoading
-              ? 'Authenticating...'
-              : authModalTab === 'login'
-              ? 'Sign In to Workspace'
-              : 'Create Personal Account'}
-          </button>
-        </form>
+            {authModalTab === 'register' && (
+              <div className="auth-form-row">
+                <div className="auth-form-field">
+                  <label htmlFor="reg-age" className="auth-form-label">Age (Optional)</label>
+                  <input
+                    id="reg-age"
+                    type="number"
+                    min="0"
+                    max="120"
+                    className="auth-input"
+                    placeholder="e.g. 32"
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                  />
+                </div>
+                <div className="auth-form-field">
+                  <label htmlFor="reg-sex" className="auth-form-label">Biological Sex</label>
+                  <select
+                    id="reg-sex"
+                    className="auth-input auth-select"
+                    value={sex}
+                    onChange={(e) => setSex(e.target.value)}
+                  >
+                    <option value="">Select...</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                    <option value="other">Other / Unspecified</option>
+                  </select>
+                </div>
+              </div>
+            )}
 
+            <button
+              type="submit"
+              className="btn btn-primary auth-submit-btn"
+              disabled={isLoading}
+            >
+              {isLoading
+                ? 'Authenticating...'
+                : authModalTab === 'login'
+                ? 'Sign In to Workspace'
+                : 'Create Personal Account'}
+            </button>
+          </form>
+        </div>
+
+        {/* 5. Compact Privacy Notice at Bottom */}
         <div className="auth-modal-footer">
-          <p>
-            🔒 All personal records are stored in an encrypted database partition. Clinexa does not sell or distribute personal medical data.
-          </p>
+          <Shield size={14} className="text-secondary" style={{ flexShrink: 0 }} />
+          <span>Encrypted partition storage. Clinexa adheres to biomedical privacy standards.</span>
         </div>
       </div>
     </div>
   );
 }
+

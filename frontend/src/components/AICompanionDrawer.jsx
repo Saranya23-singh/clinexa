@@ -2,7 +2,38 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useScreening } from '../context/ScreeningContext';
 import { useAuth } from '../context/AuthContext';
 import { sendCompanionChat, getCompanionHistory } from '../api/clinexaApi';
-import { MessageSquare, Send, X, Bot, User, Sparkles, BookOpen, AlertCircle, HelpCircle } from 'lucide-react';
+import { Send, X, Bot, User, Sparkles, AlertCircle, HelpCircle, LogIn } from 'lucide-react';
+
+function FormattedMessage({ text }) {
+  if (!text) return null;
+  const paragraphs = text.split(/\n\n+/);
+  return (
+    <div className="companion-formatted-text">
+      {paragraphs.map((p, pIdx) => {
+        const lines = p.split('\n');
+        return (
+          <p key={pIdx} className="companion-paragraph">
+            {lines.map((line, lIdx) => {
+              const parts = line.split(/(\*\*[^*]+\*\*)/g);
+              const isBullet = line.trim().startsWith('•') || line.trim().startsWith('-');
+              return (
+                <span key={lIdx} className={isBullet ? 'companion-bullet-line' : 'companion-line'}>
+                  {parts.map((part, partIdx) => {
+                    if (part.startsWith('**') && part.endsWith('**')) {
+                      return <strong key={partIdx}>{part.slice(2, -2)}</strong>;
+                    }
+                    return part;
+                  })}
+                  {lIdx < lines.length - 1 && <br />}
+                </span>
+              );
+            })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function AICompanionDrawer({ isOpen, onClose }) {
   const { screeningResult } = useScreening();
@@ -33,6 +64,17 @@ export default function AICompanionDrawer({ isOpen, onClose }) {
       scrollToBottom();
     }
   }, [isOpen, messages]);
+
+  // Keyboard accessibility: Close on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   // Load chat history if authenticated
   useEffect(() => {
@@ -106,51 +148,64 @@ export default function AICompanionDrawer({ isOpen, onClose }) {
   };
 
   return (
-    <div className="companion-drawer-backdrop" onClick={onClose}>
-      <div className="companion-drawer" onClick={(e) => e.stopPropagation()}>
-        <div className="companion-header">
-          <div className="companion-title">
-            <div className="companion-icon-box">
-              <Bot size={22} className="text-secondary" />
+    <div
+      className="companion-drawer-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="companion-title-heading"
+    >
+      <div className="companion-drawer-panel" onClick={(e) => e.stopPropagation()}>
+        {/* 1. Header (Fixed at top of drawer) */}
+        <div className="companion-panel-header">
+          <div className="companion-header-branding">
+            <div className="companion-avatar-icon">
+              <Bot size={20} />
             </div>
-            <div>
-              <h3>Clinexa AI Health Companion</h3>
-              <span className="companion-badge">Grounding: HPO & Orphanet KB</span>
+            <div className="companion-header-meta">
+              <h3 id="companion-title-heading">Clinexa AI Health Companion</h3>
+              <span className="companion-status-chip">Grounded in HPO &amp; Orphanet</span>
             </div>
           </div>
-          <button className="companion-close-btn" onClick={onClose} aria-label="Close Companion">
+          <button
+            type="button"
+            className="companion-close-button"
+            onClick={onClose}
+            aria-label="Close AI Companion drawer"
+          >
             <X size={20} />
           </button>
         </div>
 
-        <div className="companion-disclaimer">
-          <AlertCircle size={14} />
-          <span>Educational assistant grounded strictly in Orphanet & HPO. Non-diagnostic.</span>
+        {/* Safety Disclaimer Strip */}
+        <div className="companion-safety-strip">
+          <AlertCircle size={14} className="flex-shrink-0" />
+          <span>Educational clinical reasoning assistant. Non-diagnostic.</span>
         </div>
 
-        <div className="companion-messages">
+        {/* 2. Scrollable Conversation Body */}
+        <div className="companion-panel-body">
           {messages.map((msg) => (
-            <div key={msg.id} className={`companion-msg-wrap ${msg.role}`}>
-              <div className="msg-avatar">
-                {msg.role === 'assistant' ? <Bot size={16} /> : <User size={16} />}
+            <div key={msg.id} className={`companion-chat-row ${msg.role}`}>
+              <div className="companion-chat-avatar">
+                {msg.role === 'assistant' ? <Bot size={15} /> : <User size={15} />}
               </div>
-              <div className="msg-bubble">
-                <div className="msg-content" style={{ whiteSpace: 'pre-wrap' }}>
-                  {msg.text}
-                </div>
+              <div className="companion-chat-bubble">
+                <FormattedMessage text={msg.text} />
 
+                {/* Multi-line wrapping suggested question chips */}
                 {msg.suggestedQuestions && msg.suggestedQuestions.length > 0 && (
-                  <div className="suggested-chips">
-                    <span className="chips-label">Suggested follow-ups:</span>
-                    <div className="chips-list">
+                  <div className="companion-chips-container">
+                    <span className="companion-chips-header">Suggested questions:</span>
+                    <div className="companion-chips-wrap">
                       {msg.suggestedQuestions.map((q, idx) => (
                         <button
                           key={idx}
                           type="button"
-                          className="chip-btn"
+                          className="companion-chip"
                           onClick={() => handleSend(q)}
                         >
-                          <HelpCircle size={12} />
+                          <HelpCircle size={12} className="flex-shrink-0" />
                           <span>{q}</span>
                         </button>
                       ))}
@@ -162,10 +217,11 @@ export default function AICompanionDrawer({ isOpen, onClose }) {
           ))}
 
           {isSending && (
-            <div className="companion-msg-wrap assistant">
-              <div className="msg-avatar"><Bot size={16} /></div>
-              <div className="msg-bubble loading-dots">
-                <span>Grounding response with clinical knowledge base...</span>
+            <div className="companion-chat-row assistant">
+              <div className="companion-chat-avatar"><Bot size={15} /></div>
+              <div className="companion-chat-bubble companion-loading-bubble">
+                <Sparkles size={14} className="animate-spin text-secondary" />
+                <span>Evaluating clinical knowledge base...</span>
               </div>
             </div>
           )}
@@ -173,41 +229,47 @@ export default function AICompanionDrawer({ isOpen, onClose }) {
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="companion-input-box">
+        {/* 3. Bottom Composer or Sign-In Prompt (Fixed at bottom of drawer) */}
+        <div className="companion-panel-footer">
           {!isAuthenticated ? (
-            <div className="companion-auth-gate">
-              <p>Sign in to unlock personalized questions based on your saved screening records.</p>
+            <div className="companion-auth-card">
+              <p>Sign in to ask personalized questions based on your clinical records.</p>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-secondary btn-sm companion-auth-btn"
                 onClick={() => openAuthModal('login')}
               >
-                Sign In to Chat
+                <LogIn size={15} />
+                <span>Sign In to Chat</span>
               </button>
             </div>
           ) : (
-            <div className="input-group-row">
+            <form
+              onSubmit={(e) => { e.preventDefault(); handleSend(); }}
+              className="companion-input-form"
+            >
               <input
                 type="text"
-                placeholder="Ask about symptoms, terminology, or doctor questions..."
+                className="companion-input"
+                placeholder="Ask about symptoms, terminology, or findings..."
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 disabled={isSending}
               />
               <button
-                type="button"
-                className="btn btn-primary btn-icon"
-                onClick={() => handleSend()}
+                type="submit"
+                className="btn btn-primary companion-send-button"
                 disabled={!inputValue.trim() || isSending}
                 aria-label="Send message"
               >
                 <Send size={16} />
               </button>
-            </div>
+            </form>
           )}
         </div>
       </div>
     </div>
   );
 }
+

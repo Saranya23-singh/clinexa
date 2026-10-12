@@ -104,7 +104,9 @@ class AIHealthCompanionService:
             response_text += f"• **Identified Phenotypes**: {obs_list_str}\n"
 
             if top_cand:
-                response_text += f"• **Top Ranked Pattern**: **{top_cand}** with {candidates[0].get('coverage', 0)*100:.0f}% phenotype alignment.\n\n"
+                cov = candidates[0].get("coverage")
+                cov_pct = (cov * 100) if (cov is not None and isinstance(cov, (int, float))) else 0
+                response_text += f"• **Top Ranked Pattern**: **{top_cand}** with {cov_pct:.0f}% phenotype alignment.\n\n"
                 response_text += "This indicates that the combination of features you described shows statistical overlap with clinical descriptions of this condition in Orphanet. "
             else:
                 response_text += "• **Candidates**: No strong multi-phenotype alignment was found.\n\n"
@@ -122,16 +124,18 @@ class AIHealthCompanionService:
             words = [w for w in re.findall(r'\b[a-zA-Z]{4,}\b', lower_msg) if w not in {"what", "when", "where", "which", "about", "explain", "clinexa", "disease", "symptom"}]
             found_term = None
             for w in words:
-                found_term = self.hpo_loader.lookup_by_exact_name(w)
-                if found_term:
+                lookup_res = self.hpo_loader.lookup_by_exact_name(w)
+                if lookup_res:
+                    found_term = lookup_res[0] if isinstance(lookup_res, tuple) else lookup_res
                     break
 
             if found_term:
+                syn_list = [s[0] if isinstance(s, (list, tuple)) else str(s) for s in (found_term.synonyms or [])[:3]]
                 response_text = (
-                    f"**Human Phenotype Ontology (HPO) Definition for '{found_term.name}'** ({found_term.id}):\n\n"
+                    f"**Human Phenotype Ontology (HPO) Definition for '{found_term.name}'** ({found_term.hpo_id}):\n\n"
                     f"• **Definition**: {found_term.definition or 'Standardized phenotypic abnormality term.'}\n"
                     f"• **Information Content**: {found_term.information_content:.2f} (Specificity)\n"
-                    f"• **Synonyms**: {', '.join(found_term.synonyms[:3]) if found_term.synonyms else 'None'}\n\n"
+                    f"• **Synonyms**: {', '.join(syn_list) if syn_list else 'None'}\n\n"
                     "In rare disease screening, this term helps standardize natural language descriptions so algorithms can match them to clinical disease databases."
                 )
                 suggested_questions = [

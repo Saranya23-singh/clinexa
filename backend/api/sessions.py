@@ -44,6 +44,7 @@ class ReminderCreateRequest(BaseModel):
     due_date: str
 
 # --- Screening Sessions Endpoints ---
+@router.post("/sessions", summary="Save a complete or in-progress screening session (REST alias)")
 @router.post("/sessions/save", summary="Save a complete or in-progress screening session")
 def save_session(
     request: SaveSessionRequest,
