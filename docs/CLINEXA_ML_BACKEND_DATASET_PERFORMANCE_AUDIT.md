@@ -357,12 +357,16 @@ To provide statistically rigorous, empirical classification metrics for the proj
 | **Recall / Sensitivity (TPR)** | $\frac{TP}{TP + FN}$ | **99.00%** (99 / 100) | Extremely high sensitivity: 99 out of 100 rare disease cases were successfully detected by the screening engine. |
 | **Specificity (TNR)** | $\frac{TN}{TN + FP}$ | **90.00%** (90 / 100) | 90% of common/nonspecific complaints are correctly categorized as `NO_SIGNIFICANT_RARE_DISEASE_PATTERN`. |
 | **F1-Score** | $2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}$ | **94.74%** (0.9474) | Harmonic mean balancing high clinical sensitivity with strong precision. |
+| **Binary Cross-Entropy Loss (Log Loss)** | $-\frac{1}{N} \sum [y \ln(p) + (1-y) \ln(1-p)]$ | **0.8690** | Measures probabilistic divergence between ground-truth labels and calibrated probabilities. |
+| **Mean Shannon Information Entropy** | $IC(h) = -\log_2 P(h)$ | **10.38 bits** (Overall)<br>• **11.15 bits** (Rare)<br>• **9.61 bits** (Common) | Claude Shannon's Information Entropy. Rare disease phenotypes exhibit significantly higher entropy (+1.54 bits) than common complaints. |
 
 **Confusion Matrix Values (N = 200)**:
 - **True Positives (TP)**: **99**
 - **False Positives (FP)**: **10**
 - **True Negatives (TN)**: **90**
 - **False Negatives (FN)**: **1**
+- **Cross-Entropy Loss**: **0.8690**
+- **Average Entropy (Rare vs Common)**: **11.15 bits vs 9.61 bits**
 
 ### Generated Confusion Matrix & Stratification Heatmaps
 
