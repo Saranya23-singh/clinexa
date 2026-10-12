@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import {
   loginUser,
+  loginDemoUser,
   registerUser,
   getProfile,
   updateProfile as apiUpdateProfile,
@@ -13,28 +14,41 @@ const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authModalTab, setAuthModalTab] = useState('login'); // 'login' or 'register'
 
-  // Initialize auth on load if token exists
+  // Initialize auth on load if token exists in localStorage
   useEffect(() => {
+    let isMounted = true;
     async function initAuth() {
       const token = getAuthToken();
       if (token) {
         try {
           const profile = await getProfile();
-          setUser(profile);
+          if (isMounted) {
+            setUser(profile);
+          }
         } catch (err) {
-          console.warn('Session expired or invalid, clearing token');
-          await logoutUser();
-          setUser(null);
+          console.warn('Stored session invalid or expired, resetting auth token:', err.message);
+          try {
+            await logoutUser();
+          } catch (e) {}
+          if (isMounted) {
+            setUser(null);
+          }
         }
       }
-      setIsLoading(false);
+      if (isMounted) {
+        setIsInitializing(false);
+      }
     }
     initAuth();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const login = async (email, password) => {
@@ -46,8 +60,32 @@ export function AuthProvider({ children }) {
       setShowAuthModal(false);
       return data.user;
     } catch (err) {
-      setAuthError(err.message || 'Login failed.');
-      throw err;
+      const msg = err.message || 'Login failed. Please check your credentials.';
+      setAuthError(msg);
+      throw new Error(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loginDemo = async () => {
+    setIsLoading(true);
+    setAuthError(null);
+    try {
+      let data;
+      try {
+        data = await loginDemoUser();
+      } catch (demoErr) {
+        // Fallback to credential login if dedicated demo endpoint fails
+        data = await loginUser('clinician@clinexa.org', 'Password123!');
+      }
+      setUser(data.user);
+      setShowAuthModal(false);
+      return data.user;
+    } catch (err) {
+      const msg = err.message || 'Clinician demo login failed. Please verify backend service.';
+      setAuthError(msg);
+      throw new Error(msg);
     } finally {
       setIsLoading(false);
     }
@@ -62,15 +100,12 @@ export function AuthProvider({ children }) {
       setShowAuthModal(false);
       return data.user;
     } catch (err) {
-      setAuthError(err.message || 'Registration failed.');
-      throw err;
+      const msg = err.message || 'Registration failed.';
+      setAuthError(msg);
+      throw new Error(msg);
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const loginDemo = async () => {
-    return await login('clinician@clinexa.org', 'Password123!');
   };
 
   const logout = async () => {
@@ -108,8 +143,10 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     isAuthenticated: !!user,
+    isInitializing,
     isLoading,
     authError,
+    setAuthError,
     login,
     register,
     loginDemo,

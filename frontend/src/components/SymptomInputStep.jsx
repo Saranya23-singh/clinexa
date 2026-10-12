@@ -1,20 +1,34 @@
 import React, { useState } from 'react';
 import { useScreening } from '../context/ScreeningContext';
-import { MessageSquare, ArrowLeft, ArrowRight, Sparkles, AlertCircle, PlusCircle, HelpCircle } from 'lucide-react';
+import { MessageSquare, ArrowLeft, ArrowRight, Sparkles, AlertCircle, PlusCircle, RotateCcw } from 'lucide-react';
 
 export default function SymptomInputStep() {
-  const { clinicalText, setClinicalText, setCurrentStep, runNLP, isAnalyzing, error } = useScreening();
+  const { clinicalText, setClinicalText, setCurrentStep, runNLP, isAnalyzing, error, setError } = useScreening();
   const [localError, setLocalError] = useState(null);
   const [showDemoCases, setShowDemoCases] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!clinicalText || clinicalText.trim().length < 5) {
+    if (isAnalyzing) return;
+
+    const trimmed = (clinicalText || '').trim();
+    if (trimmed.length < 5) {
       setLocalError('Please describe your symptoms in natural language (minimum 5 characters).');
       return;
     }
     setLocalError(null);
-    runNLP(clinicalText);
+    if (setError) setError(null);
+    runNLP(trimmed);
+  };
+
+  const handleRetry = () => {
+    if (isAnalyzing) return;
+    setLocalError(null);
+    if (setError) setError(null);
+    const trimmed = (clinicalText || '').trim();
+    if (trimmed.length >= 5) {
+      runNLP(trimmed);
+    }
   };
 
   const appendText = (snippet) => {
@@ -26,6 +40,8 @@ export default function SymptomInputStep() {
       setClinicalText(`${clinicalText}. ${snippet}`);
     }
   };
+
+  const activeError = localError || error;
 
   return (
     <div className="card animate-fade-in" style={{ maxWidth: '880px', margin: '0 auto', padding: '2.25rem' }}>
@@ -55,7 +71,7 @@ export default function SymptomInputStep() {
       {showDemoCases && (
         <div style={{ marginBottom: '1.5rem', backgroundColor: 'var(--color-primary-light)', padding: '1rem 1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid #bae6fd' }}>
           <div style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--color-primary)', marginBottom: '0.6rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-            <Sparkles size={14} /> Developer Demo Presets:
+            <Sparkles size={14} /> Clinical Narrative Presets:
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
             <button
@@ -63,11 +79,26 @@ export default function SymptomInputStep() {
               className="btn btn-secondary"
               style={{ fontSize: '0.8rem', backgroundColor: 'white' }}
               onClick={() => {
-                setClinicalText("I am 65 years old and have knee pain when walking and occasional lower back pain.");
+                setClinicalText("My skin becomes pale when exposed to sunlight. I experience joint pain in my fingers, nausea almost every morning, and severe migraines. Symptoms began two years ago and have gradually worsened. They primarily affect my upper limbs.");
                 setShowDemoCases(false);
+                setLocalError(null);
+                if (setError) setError(null);
               }}
             >
-              Case A: Common Knee/Back Pain (Outcome A)
+              Synthetic Case: Multi-Phenotype Alignment
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ fontSize: '0.8rem', backgroundColor: 'white' }}
+              onClick={() => {
+                setClinicalText("I am 65 years old and have knee pain when walking and occasional lower back pain.");
+                setShowDemoCases(false);
+                setLocalError(null);
+                if (setError) setError(null);
+              }}
+            >
+              Case A: Common Knee/Back Pain
             </button>
             <button
               type="button"
@@ -76,9 +107,11 @@ export default function SymptomInputStep() {
               onClick={() => {
                 setClinicalText("Child with progressive spasticity in legs, seizures, macrocephaly, and severe intellectual disability.");
                 setShowDemoCases(false);
+                setLocalError(null);
+                if (setError) setError(null);
               }}
             >
-              Case B: Rare Neuromuscular Pattern (Outcome C)
+              Case B: Rare Neuromuscular Pattern
             </button>
             <button
               type="button"
@@ -87,9 +120,11 @@ export default function SymptomInputStep() {
               onClick={() => {
                 setClinicalText("I have progressive weakness in my legs but I do not have difficulty swallowing.");
                 setShowDemoCases(false);
+                setLocalError(null);
+                if (setError) setError(null);
               }}
             >
-              Case C: Leg Weakness + Negated Swallowing (Negation)
+              Case C: Leg Weakness + Negated Swallowing
             </button>
           </div>
         </div>
@@ -98,6 +133,7 @@ export default function SymptomInputStep() {
       <form onSubmit={handleSubmit}>
         <div className="form-group" style={{ marginBottom: '1rem' }}>
           <textarea
+            id="clinical-narrative-textarea"
             className="form-textarea"
             style={{ minHeight: '200px', fontSize: '1.05rem', lineHeight: '1.6', padding: '1rem' }}
             placeholder="Type or paste your narrative here... (e.g., 'I have been experiencing progressive weakness in my legs for about 2 years. I have difficulty climbing stairs, but I do not have difficulty swallowing.')"
@@ -105,6 +141,7 @@ export default function SymptomInputStep() {
             onChange={(e) => {
               setClinicalText(e.target.value);
               if (localError) setLocalError(null);
+              if (setError) setError(null);
             }}
           ></textarea>
         </div>
@@ -135,7 +172,7 @@ export default function SymptomInputStep() {
               type="button"
               className="btn btn-secondary"
               style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
-              onClick={() => appendText("Primarily affecting lower limbs and legs.")}
+              onClick={() => appendText("Primarily affecting upper limbs and fingers.")}
             >
               <PlusCircle size={14} /> Add affected body area
             </button>
@@ -143,17 +180,28 @@ export default function SymptomInputStep() {
               type="button"
               className="btn btn-secondary"
               style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
-              onClick={() => appendText("My father had similar symptoms.")}
+              onClick={() => appendText("No family members have reported similar health issues.")}
             >
               <PlusCircle size={14} /> Add family history
             </button>
           </div>
         </div>
 
-        {(localError || error) && (
-          <div style={{ backgroundColor: '#ffe4e6', color: '#be123c', border: '1px solid #fecdd3', padding: '0.75rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.9rem' }}>
-            <AlertCircle size={18} />
-            {localError || error}
+        {activeError && (
+          <div style={{ backgroundColor: '#ffe4e6', color: '#be123c', border: '1px solid #fecdd3', padding: '0.85rem 1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', fontSize: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <span>{activeError}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: '0.75rem', padding: '0.25rem 0.6rem', gap: '0.3rem', backgroundColor: 'white' }}
+              onClick={handleRetry}
+              disabled={isAnalyzing}
+            >
+              <RotateCcw size={12} /> Retry
+            </button>
           </div>
         )}
 
@@ -162,6 +210,7 @@ export default function SymptomInputStep() {
             type="button"
             className="btn btn-secondary"
             onClick={() => setCurrentStep(1)}
+            disabled={isAnalyzing}
           >
             <ArrowLeft size={18} />
             Back to Patient Context
@@ -169,6 +218,7 @@ export default function SymptomInputStep() {
 
           <button
             type="submit"
+            id="extract-findings-btn"
             className={`btn btn-primary ${isAnalyzing ? 'btn-disabled' : ''}`}
             disabled={isAnalyzing}
           >

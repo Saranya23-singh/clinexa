@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useScreening } from '../context/ScreeningContext';
 import { X, Lock, Mail, User, Shield, Sparkles, AlertCircle } from 'lucide-react';
 
 export default function AuthModal() {
@@ -12,8 +13,11 @@ export default function AuthModal() {
     register,
     loginDemo,
     authError,
+    setAuthError,
     isLoading
   } = useAuth();
+
+  const { setCurrentView } = useScreening();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,6 +26,8 @@ export default function AuthModal() {
   const [sex, setSex] = useState('');
   const [clinicalContext, setClinicalContext] = useState('');
   const [localError, setLocalError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDemoLoading, setIsDemoLoading] = useState(false);
 
   // Close on Escape key press
   useEffect(() => {
@@ -36,9 +42,15 @@ export default function AuthModal() {
 
   if (!showAuthModal) return null;
 
+  const isBusy = isSubmitting || isDemoLoading || isLoading;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isBusy) return;
+
     setLocalError('');
+    if (setAuthError) setAuthError(null);
+    setIsSubmitting(true);
 
     try {
       if (authModalTab === 'login') {
@@ -46,6 +58,7 @@ export default function AuthModal() {
       } else {
         if (!displayName.trim()) {
           setLocalError('Please enter your full name or preferred display name.');
+          setIsSubmitting(false);
           return;
         }
         await register({
@@ -57,17 +70,36 @@ export default function AuthModal() {
           clinical_context: clinicalContext || null
         });
       }
+
+      // Successful authentication: navigate to dashboard
+      closeAuthModal();
+      if (setCurrentView) {
+        setCurrentView('dashboard');
+      }
     } catch (err) {
       setLocalError(err.message || 'Authentication failed. Please verify your details.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleDemoLogin = async () => {
+    if (isBusy) return;
+
     setLocalError('');
+    if (setAuthError) setAuthError(null);
+    setIsDemoLoading(true);
+
     try {
       await loginDemo();
+      closeAuthModal();
+      if (setCurrentView) {
+        setCurrentView('dashboard');
+      }
     } catch (err) {
-      setLocalError('Could not log into demo account: ' + err.message);
+      setLocalError(err.message || 'Could not log into demo account. Please retry.');
+    } finally {
+      setIsDemoLoading(false);
     }
   };
 
@@ -123,11 +155,12 @@ export default function AuthModal() {
             </div>
             <button
               type="button"
+              id="demo-login-btn"
               className="btn btn-secondary btn-sm auth-demo-btn"
               onClick={handleDemoLogin}
-              disabled={isLoading}
+              disabled={isBusy}
             >
-              {isLoading ? 'Signing In...' : 'Log in as Dr. Alex Rivera (Demo)'}
+              {isDemoLoading ? 'Signing In...' : 'Log in as Dr. Alex Rivera (Demo)'}
             </button>
           </div>
 
@@ -253,10 +286,11 @@ export default function AuthModal() {
 
             <button
               type="submit"
+              id="auth-submit-btn"
               className="btn btn-primary auth-submit-btn"
-              disabled={isLoading}
+              disabled={isBusy}
             >
-              {isLoading
+              {isSubmitting
                 ? 'Authenticating...'
                 : authModalTab === 'login'
                 ? 'Sign In to Workspace'
@@ -274,4 +308,3 @@ export default function AuthModal() {
     </div>
   );
 }
-

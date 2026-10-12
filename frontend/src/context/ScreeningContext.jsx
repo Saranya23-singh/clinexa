@@ -126,15 +126,37 @@ export function ScreeningProvider({ children }) {
 
   // Step 1 -> Step 2 -> Step 3: Run Phase 4 NLP Analysis
   const runNLP = async (textToUse = clinicalText, infoToUse = patientInfo) => {
+    if (isAnalyzing) return;
+
+    const trimmedText = (textToUse || '').trim();
+    if (trimmedText.length < 5) {
+      setError('Please provide a clinical narrative with at least 5 characters before extracting findings.');
+      return;
+    }
+
     setIsAnalyzing(true);
     setError(null);
+
     try {
-      const result = await analyzeNLP(textToUse, infoToUse);
+      const result = await analyzeNLP(trimmedText, infoToUse);
+      if (!result || typeof result !== 'object') {
+        throw new Error('Received an invalid extraction response from clinical NLP service.');
+      }
+      
+      // Ensure observations array exists
+      if (!Array.isArray(result.observations)) {
+        result.observations = [];
+      }
+      if (!result.patient_context || typeof result.patient_context !== 'object') {
+        result.patient_context = {};
+      }
+
       setNlpResult(result);
-      setCurrentStep(3); // Move to Extraction Review screen
+      setCurrentStep(3); // Advance to Extraction Review screen
     } catch (err) {
       console.error('NLP Extraction Error:', err);
-      setError(err.message || 'Failed to extract clinical findings from narrative.');
+      setError(err.message || 'Failed to extract clinical findings from narrative. Please retry.');
+      // Keep narrative intact so user can edit or retry
     } finally {
       setIsAnalyzing(false);
     }
@@ -142,6 +164,8 @@ export function ScreeningProvider({ children }) {
 
   // Step 3 -> Step 4 -> Step 5: Run Full Rare-Disease Screening Engine
   const runScreening = async (textToScreen = clinicalText, infoToUse = patientInfo) => {
+    if (isAnalyzing) return;
+
     setIsAnalyzing(true);
     setError(null);
     setCurrentStep(4); // Stage-based loading indicator
@@ -218,12 +242,13 @@ export function ScreeningProvider({ children }) {
     isAnalyzing,
     error,
     setError,
+    localHistory,
+    addHistorySession,
+    deleteHistorySession,
     resetScreening,
     loadHistoricalSession,
     runNLP,
-    runScreening,
-    localHistory,
-    deleteHistorySession
+    runScreening
   };
 
   return (
