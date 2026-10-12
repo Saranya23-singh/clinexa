@@ -1,0 +1,57 @@
+[
+  {
+    "case_id": "SYN-PHASE2-001",
+    "category": "COMMON_NONSPECIFIC",
+    "description": "Age-related knee pain",
+    "narrative": "I am 65 years old and have knee pain when walking.",
+    "expected_phenotypes": ["HP:0012531", "HP:0002829"],
+    "expected_context": {
+      "age": 65,
+      "sex": null
+    },
+    "note": "Common nonspecific symptom case. Low information content phenotypes."
+  },
+  {
+    "case_id": "SYN-PHASE2-002",
+    "category": "COMMON_NONSPECIFIC",
+    "description": "Mechanical back pain and headache",
+    "narrative": "35-year-old male experiencing lower back pain after lifting weights and occasional tension headache.",
+    "expected_phenotypes": ["HP:0003418", "HP:0002315"],
+    "expected_context": {
+      "age": 35,
+      "sex": "MALE"
+    },
+    "note": "Ordinary back pain and tension headache."
+  },
+  {
+    "case_id": "SYN-PHASE2-003",
+    "category": "SPECIFIC_PHENOTYPE_COMBINATION",
+    "description": "Multi-phenotype specific presentation",
+    "narrative": "My 24-year-old brother has progressive weakness in his legs, burning pain in hands and feet, reduced sweating during exercise, and small dark red spots on his abdomen since childhood. Family history of renal disease.",
+    "expected_phenotypes": ["HP:0003401", "HP:0000966", "HP:0001014"],
+    "expected_context": {
+      "age": 24,
+      "sex": "MALE",
+      "onset_age": 5,
+      "progression": "PROGRESSIVE"
+    },
+    "note": "Highly specific phenotype triad (Fabry-like presentation)."
+  },
+  {
+    "case_id": "SYN-PHASE2-004",
+    "category": "NEGATION_AND_ABSENT",
+    "description": "Explicit negation handling",
+    "narrative": "Patient reports muscle weakness and fatigue, but denies any tremors, seizures, or visual disturbances.",
+    "present_phenotypes": ["HP:0001324", "HP:0001254"],
+    "absent_phenotypes": ["HP:0002353", "HP:0001250"],
+    "note": "Tests negation detector parsing 'denies tremors, seizures'."
+  },
+  {
+    "case_id": "SYN-PHASE2-005",
+    "category": "AMBIGUOUS_UNRESOLVED",
+    "description": "Vague non-clinical narrative",
+    "narrative": "I feel strange inside when I wake up.",
+    "expected_status": "UNRESOLVED",
+    "note": "Vague symptom narrative that cannot be mapped to any HPO term."
+  }
+]
