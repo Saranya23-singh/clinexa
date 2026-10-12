@@ -43,11 +43,42 @@ export function ScreeningProvider({ children }) {
   });
   
   const [clinicalText, setClinicalText] = useState('');
+  const [questionnaires, setQuestionnaires] = useState({
+    duration: null,
+    progression: null,
+    body_area: null,
+    family_history: null,
+  });
+  const [clarifyingQuestions, setClarifyingQuestions] = useState([]);
+  const [clarifyingResponses, setClarifyingResponses] = useState([]);
   const [nlpResult, setNlpResult] = useState(null);
   const [screeningResult, setScreeningResult] = useState(null);
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState(null);
+
+  // Questionnaire helpers
+  const updateQuestionnaire = (section, data) => {
+    setQuestionnaires(prev => ({
+      ...prev,
+      [section]: data
+    }));
+  };
+
+  const clearQuestionnaire = (section) => {
+    setQuestionnaires(prev => ({
+      ...prev,
+      [section]: null
+    }));
+  };
+
+  // Clarifying response helpers
+  const recordClarifyingResponse = (responseItem) => {
+    setClarifyingResponses(prev => {
+      const filtered = prev.filter(r => r.question_id !== responseItem.question_id);
+      return [...filtered, responseItem];
+    });
+  };
 
   // Local Demo History (stored in localStorage fallback)
   const [localHistory, setLocalHistory] = useState(() => {
@@ -87,6 +118,14 @@ export function ScreeningProvider({ children }) {
       family_history: ''
     });
     setClinicalText('');
+    setQuestionnaires({
+      duration: null,
+      progression: null,
+      body_area: null,
+      family_history: null,
+    });
+    setClarifyingQuestions([]);
+    setClarifyingResponses([]);
     setNlpResult(null);
     setScreeningResult(null);
     setActiveSessionId(null);
@@ -104,6 +143,12 @@ export function ScreeningProvider({ children }) {
     if (session.narrative) {
       setClinicalText(session.narrative);
     }
+    if (session.questionnaires) {
+      setQuestionnaires(session.questionnaires);
+    }
+    if (session.clarifying_responses) {
+      setClarifyingResponses(session.clarifying_responses);
+    }
     
     // Construct screening result payload
     const payload = session.result_payload || session.resultPayload || {
@@ -112,6 +157,8 @@ export function ScreeningProvider({ children }) {
       status_reason: session.status_reason || 'Retrieved from saved clinical records archive.',
       patient_observations: session.observations || [],
       candidates: session.candidates || [],
+      common_differentials: session.common_differentials || [],
+      doctor_preparation: session.doctor_prep || null,
       evidence_summary: {
         active_present_phenotypes: (session.observations || []).filter(o => o.status === 'PRESENT' || o.status === 'NORMALIZED').length,
         negated_phenotypes: (session.observations || []).filter(o => o.status === 'ABSENT').length
@@ -121,7 +168,7 @@ export function ScreeningProvider({ children }) {
     setScreeningResult(payload);
     setActiveSessionId(session.id || null);
     setCurrentView('screening');
-    setCurrentStep(5); // Jump directly to Results
+    setCurrentStep(6); // Jump directly to Results
   };
 
   // Step 1 -> Step 2 -> Step 3: Run Phase 4 NLP Analysis
@@ -162,16 +209,26 @@ export function ScreeningProvider({ children }) {
     }
   };
 
-  // Step 3 -> Step 4 -> Step 5: Run Full Rare-Disease Screening Engine
-  const runScreening = async (textToScreen = clinicalText, infoToUse = patientInfo) => {
+  // Run Full Screening Engine with Questionnaires & Clarifying Responses
+  const runScreening = async (
+    textToScreen = clinicalText, 
+    infoToUse = patientInfo,
+    questionnairesToUse = questionnaires,
+    clarifyingResponsesToUse = clarifyingResponses
+  ) => {
     if (isAnalyzing) return;
 
     setIsAnalyzing(true);
     setError(null);
-    setCurrentStep(4); // Stage-based loading indicator
+    setCurrentStep(5); // Stage-based loading indicator
 
     try {
-      const response = await screenPatient(textToScreen, infoToUse);
+      const response = await screenPatient(
+        textToScreen, 
+        infoToUse, 
+        questionnairesToUse, 
+        clarifyingResponsesToUse
+      );
       setScreeningResult(response);
       
       // Auto-save session to backend database
@@ -185,6 +242,10 @@ export function ScreeningProvider({ children }) {
           patient_context: infoToUse,
           observations: response.patient_observations || [],
           candidates: response.candidates || [],
+          questionnaires: questionnairesToUse,
+          clarifying_responses: clarifyingResponsesToUse,
+          common_differentials: response.common_differentials || [],
+          doctor_prep: response.doctor_preparation || null,
           result_payload: response
         });
         if (saved && saved.id) {
@@ -205,6 +266,8 @@ export function ScreeningProvider({ children }) {
         age: infoToUse.age || 'Not specified',
         sex: infoToUse.sex || 'Not specified',
         narrative: textToScreen,
+        questionnaires: questionnairesToUse,
+        clarifying_responses: clarifyingResponsesToUse,
         phenotypeCount: response.evidence_summary?.active_present_phenotypes || 0,
         topCandidate: response.candidates && response.candidates.length > 0 
           ? `${response.candidates[0].name} (${response.candidates[0].disease_id})` 
@@ -214,11 +277,11 @@ export function ScreeningProvider({ children }) {
       };
       
       addHistorySession(newSession);
-      setCurrentStep(5); // Move to Screening Results
+      setCurrentStep(6); // Move to Screening Results
     } catch (err) {
       console.error('Screening Error:', err);
       setError(err.message || 'Failed to complete rare-disease screening analysis.');
-      setCurrentStep(3); // Step back to Extraction Review on error
+      setCurrentStep(4); // Step back to Clarifying Questions on error
     } finally {
       setIsAnalyzing(false);
     }
@@ -233,6 +296,15 @@ export function ScreeningProvider({ children }) {
     setPatientInfo,
     clinicalText,
     setClinicalText,
+    questionnaires,
+    setQuestionnaires,
+    updateQuestionnaire,
+    clearQuestionnaire,
+    clarifyingQuestions,
+    setClarifyingQuestions,
+    clarifyingResponses,
+    setClarifyingResponses,
+    recordClarifyingResponse,
     nlpResult,
     setNlpResult,
     screeningResult,

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import List, Optional
+from typing import List, Optional, Any, Dict
 from pydantic import BaseModel, Field
 from backend.models.observation import ClinicalObservation, DemographicsInput
 from backend.models.disease import FrequencyCategory
@@ -62,20 +62,50 @@ class EvidenceSummary(BaseModel):
     candidate_retrieval_count: int = Field(0, description="Total candidate diseases evaluated")
 
 
+from backend.models.questionnaire import (
+    StructuredQuestionnaire,
+    ClarifyingResponse,
+    CommonDifferentialCandidate,
+    DoctorPreparationSummary
+)
+
+
+from pydantic import BaseModel, Field, model_validator
+
+
 class ScreeningRequest(BaseModel):
-    text: str = Field(..., min_length=3, description="Patient natural-language narrative")
+    text: Optional[str] = Field(None, description="Patient natural-language narrative")
+    narrative: Optional[str] = Field(None, description="Alternative field for narrative")
     demographics: Optional[DemographicsInput] = Field(None, description="Optional patient demographics (age, sex)")
+    questionnaires: Optional[StructuredQuestionnaire] = Field(None, description="Structured clinical detail questionnaire responses")
+    clarifying_responses: Optional[List[ClarifyingResponse]] = Field(default_factory=list, description="Responses to clarifying follow-up questions")
+
+    @model_validator(mode='before')
+    @classmethod
+    def resolve_text_or_narrative(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            narrative = data.get("narrative") or data.get("text")
+            if narrative:
+                data["text"] = narrative
+                data["narrative"] = narrative
+            elif "text" not in data or not data["text"]:
+                raise ValueError("Either 'text' or 'narrative' must be provided (min length 3 characters)")
+        return data
 
 
 class ScreeningResponse(BaseModel):
     screening_status: ScreeningStatus = Field(..., description="Three-tier screening decision outcome")
     status_message: str = Field(..., description="Human-readable decision summary")
-    candidates: List[DiseaseCandidate] = Field(default_factory=list, description="Ranked disease candidates passing threshold")
+    status_reason: Optional[str] = Field(None, description="Clinical reasoning explanation of decision")
+    common_differentials: List[CommonDifferentialCandidate] = Field(default_factory=list, description="Curated evidence-supported common differential considerations")
+    candidates: List[DiseaseCandidate] = Field(default_factory=list, description="Ranked rare disease candidates from Orphanet")
     evidence_summary: EvidenceSummary = Field(..., description="Quantitative evidence summary")
     patient_observations: List[ClinicalObservation] = Field(default_factory=list, description="Parsed clinical observations from NLP")
+    doctor_preparation: Optional[DoctorPreparationSummary] = Field(None, description="Doctor-ready symptom summary and consultation checklist")
     limitations: List[str] = Field(default_factory=list, description="Engine limitations and caveats")
     disclaimer: str = Field(
         "CLINEXA is an academic research prototype for rare-disease screening support. "
         "It does NOT establish a medical diagnosis or replace evaluation by a qualified healthcare professional.",
         description="Clinical screening disclaimer"
     )
+

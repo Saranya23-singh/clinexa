@@ -242,9 +242,9 @@ export default function ExtractionReviewStep() {
           id="continue-screening-btn"
           className={`btn btn-primary ${isAnalyzing ? 'btn-disabled' : ''}`}
           disabled={isAnalyzing}
-          onClick={() => runScreening(clinicalText, patientInfo)}
+          onClick={() => setCurrentStep(4)}
         >
-          {isAnalyzing ? 'Running Screening...' : 'Looks correct — Continue to Screening'}
+          Looks correct — Continue to Clarifying Questions
           <ArrowRight size={18} />
         </button>
       </div>

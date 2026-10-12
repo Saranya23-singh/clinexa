@@ -14,11 +14,16 @@ class SaveSessionRequest(BaseModel):
     session_date: Optional[str] = None
     status: str
     status_message: Optional[str] = None
+    status_reason: Optional[str] = None
     narrative: str
     demographics: Optional[Dict[str, Any]] = None
     observations: Optional[List[Dict[str, Any]]] = None
     candidates: Optional[List[Dict[str, Any]]] = None
     evidence_summary: Optional[Dict[str, Any]] = None
+    questionnaires: Optional[Dict[str, Any]] = None
+    clarifying_responses: Optional[List[Dict[str, Any]]] = None
+    common_differentials: Optional[List[Dict[str, Any]]] = None
+    doctor_prep: Optional[Dict[str, Any]] = None
     notes: Optional[str] = None
     is_completed: bool = True
 
@@ -57,15 +62,21 @@ def save_session(
         session_date=request.session_date,
         status=request.status,
         status_message=request.status_message,
+        status_reason=request.status_reason,
         narrative=request.narrative,
         demographics=request.demographics,
         observations=request.observations,
         candidates=request.candidates,
         evidence_summary=request.evidence_summary,
+        questionnaires=request.questionnaires,
+        clarifying_responses=request.clarifying_responses,
+        common_differentials=request.common_differentials,
+        doctor_prep=request.doctor_prep,
         notes=request.notes,
         is_completed=request.is_completed
     )
     return session
+
 
 @router.get("/sessions", summary="List all saved screening sessions for current user")
 def list_sessions(

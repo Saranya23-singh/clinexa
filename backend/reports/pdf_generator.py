@@ -249,12 +249,12 @@ def generate_screening_pdf(session_data: Dict[str, Any], user_data: Dict[str, An
         for obs in observations[:10]:
             ic_val = f"{obs.get('information_content', 0.0):.2f}" if obs.get('information_content') is not None else "N/A"
             pheno_rows.append([
-                Paragraph(obs.get("original_text", ""), table_cell_style),
-                Paragraph(obs.get("hpo_id", "N/A"), table_cell_style),
-                Paragraph(obs.get("hpo_term", "N/A"), table_cell_style),
-                Paragraph(obs.get("status", "PRESENT"), table_cell_style),
+                Paragraph(str(obs.get("original_text") or ""), table_cell_style),
+                Paragraph(str(obs.get("hpo_id") or "N/A"), table_cell_style),
+                Paragraph(str(obs.get("hpo_term") or "N/A"), table_cell_style),
+                Paragraph(str(obs.get("status") or "PRESENT"), table_cell_style),
                 Paragraph(ic_val, table_cell_style),
-                Paragraph(obs.get("specificity_category", "MODERATE"), table_cell_style),
+                Paragraph(str(obs.get("specificity_category") or "MODERATE"), table_cell_style),
             ])
 
         pheno_table = Table(pheno_rows, colWidths=[1.8 * inch, 0.9 * inch, 2.0 * inch, 0.8 * inch, 0.8 * inch, 0.95 * inch])

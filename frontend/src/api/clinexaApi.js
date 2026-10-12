@@ -141,10 +141,12 @@ function formatDemographics(demographics) {
 // 1. Core Screening & NLP Engine APIs
 // ==========================================
 
-export async function screenPatient(text, demographics = null) {
+export async function screenPatient(text, demographics = null, questionnaires = null, clarifyingResponses = null) {
   const payload = {
     text: text,
-    demographics: formatDemographics(demographics)
+    demographics: formatDemographics(demographics),
+    questionnaires: questionnaires || null,
+    clarifying_responses: clarifyingResponses || null,
   };
 
   const response = await fetchWithTimeout(`${API_BASE_URL}/screen`, {
@@ -152,6 +154,22 @@ export async function screenPatient(text, demographics = null) {
     headers: getHeaders(),
     body: JSON.stringify(payload),
   }, 25000); // Allow up to 25s for full multi-candidate screening reasoning
+
+  return await handleResponse(response);
+}
+
+export async function fetchClarifyingQuestions(narrative, questionnaires = null, alreadyAnsweredIds = []) {
+  const payload = {
+    narrative: narrative || '',
+    questionnaires: questionnaires || null,
+    already_answered_ids: alreadyAnsweredIds || [],
+  };
+
+  const response = await fetchWithTimeout(`${API_BASE_URL}/clarifying-questions`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify(payload),
+  }, 15000);
 
   return await handleResponse(response);
 }

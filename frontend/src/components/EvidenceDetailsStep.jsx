@@ -22,7 +22,7 @@ export default function EvidenceDetailsStep() {
             Trace the full intelligence path from patient language to standardized phenotype evidence and screening result.
           </p>
         </div>
-        <button className="btn btn-secondary" onClick={() => setCurrentStep(5)}>
+        <button className="btn btn-secondary" onClick={() => setCurrentStep(6)}>
           <ArrowLeft size={16} />
           Back to Results
         </button>
@@ -148,7 +148,7 @@ export default function EvidenceDetailsStep() {
 
       {/* Action Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <button className="btn btn-secondary" onClick={() => setCurrentStep(5)}>
+        <button className="btn btn-secondary" onClick={() => setCurrentStep(6)}>
           <ArrowLeft size={16} />
           Back to Results
         </button>

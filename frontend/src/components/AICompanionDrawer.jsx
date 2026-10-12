@@ -36,18 +36,19 @@ function FormattedMessage({ text }) {
 }
 
 export default function AICompanionDrawer({ isOpen, onClose }) {
-  const { screeningResult } = useScreening();
+  const { screeningResult, activeSessionId } = useScreening();
   const { user, isAuthenticated, openAuthModal } = useAuth();
 
   const [messages, setMessages] = useState([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Hello! I am the **Clinexa Clinical AI Companion**.\n\nI can help you understand your screening outcomes, explain medical phenotypes and Information Content (IC), or suggest questions for your next doctor appointment.',
+      text: 'Hello! I am the **Clinexa Clinical AI Companion**.\n\nI can help you prepare for a doctor consultation, rephrase your symptoms clearly, or explain medical phenotypes and differential considerations.',
       suggestedQuestions: [
-        'What does my screening outcome mean?',
-        'What is Information Content (IC)?',
-        'What questions should I ask my doctor?'
+        'Help me describe my symptoms to a doctor',
+        'What should I tell my doctor?',
+        'What questions should I ask my doctor?',
+        'What does this screening outcome mean?'
       ]
     }
   ]);
@@ -116,8 +117,8 @@ export default function AICompanionDrawer({ isOpen, onClose }) {
     setIsSending(true);
 
     try {
-      const activeSessionId = screeningResult?.session_id || null;
-      const res = await sendCompanionChat(text, activeSessionId);
+      const sessionIdToUse = activeSessionId || screeningResult?.session_id || null;
+      const res = await sendCompanionChat(text, sessionIdToUse);
 
       const botMsg = {
         id: `bot-${Date.now()}`,

@@ -136,7 +136,34 @@ class DatabaseService:
             conn.execute("CREATE INDEX IF NOT EXISTS idx_screening_user ON screening_sessions(user_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_symptoms_user ON symptoms_timeline(user_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_reminders_user ON reminders(user_id)")
+
+            # Safe Schema Migration for screening_sessions
+            cursor = conn.execute("PRAGMA table_info(screening_sessions)")
+            rows = cursor.fetchall()
+            existing_cols = set()
+            for r in rows:
+                if isinstance(r, sqlite3.Row):
+                    existing_cols.add(r["name"])
+                elif len(r) > 1:
+                    existing_cols.add(r[1])
+            
+            migrations = [
+                ("status_reason", "TEXT"),
+                ("questionnaires_json", "TEXT"),
+                ("clarifying_responses_json", "TEXT"),
+                ("common_differentials_json", "TEXT"),
+                ("doctor_prep_json", "TEXT"),
+            ]
+            for col_name, col_type in migrations:
+                if col_name not in existing_cols:
+                    try:
+                        conn.execute(f"ALTER TABLE screening_sessions ADD COLUMN {col_name} {col_type}")
+                    except sqlite3.OperationalError:
+                        # Column already exists
+                        pass
+
             conn.commit()
+
 
     # --- Password & Token Security ---
     def _hash_password(self, password: str, salt: Optional[str] = None) -> Tuple[str, str]:
@@ -350,12 +377,17 @@ class DatabaseService:
         session_id: Optional[str] = None,
         session_date: Optional[str] = None,
         status_message: Optional[str] = None,
+        status_reason: Optional[str] = None,
         demographics: Optional[Dict[str, Any]] = None,
         observations: Optional[List[Dict[str, Any]]] = None,
         candidates: Optional[List[Dict[str, Any]]] = None,
         evidence_summary: Optional[Dict[str, Any]] = None,
         notes: Optional[str] = None,
-        is_completed: bool = True
+        is_completed: bool = True,
+        questionnaires: Optional[Dict[str, Any]] = None,
+        clarifying_responses: Optional[List[Dict[str, Any]]] = None,
+        common_differentials: Optional[List[Dict[str, Any]]] = None,
+        doctor_prep: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         if not session_id:
             session_id = f"CLX-{secrets.token_hex(4).upper()}"
@@ -366,21 +398,27 @@ class DatabaseService:
         with self._get_connection() as conn:
             conn.execute("""
             INSERT OR REPLACE INTO screening_sessions (
-                id, user_id, session_date, status, status_message, narrative,
+                id, user_id, session_date, status, status_message, status_reason, narrative,
                 demographics_json, observations_json, candidates_json, evidence_summary_json,
+                questionnaires_json, clarifying_responses_json, common_differentials_json, doctor_prep_json,
                 notes, is_completed, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 session_id,
                 user_id,
                 session_date,
                 status,
                 status_message or "",
+                status_reason or "",
                 narrative,
                 json.dumps(demographics) if demographics else None,
                 json.dumps(observations) if observations else None,
                 json.dumps(candidates) if candidates else None,
                 json.dumps(evidence_summary) if evidence_summary else None,
+                json.dumps(questionnaires) if questionnaires else None,
+                json.dumps(clarifying_responses) if clarifying_responses else None,
+                json.dumps(common_differentials) if common_differentials else None,
+                json.dumps(doctor_prep) if doctor_prep else None,
                 notes,
                 1 if is_completed else 0,
                 now,
@@ -397,18 +435,20 @@ class DatabaseService:
             if not row:
                 return None
             res = dict(row)
-            res["demographics"] = json.loads(res["demographics_json"]) if res["demographics_json"] else None
-            res["observations"] = json.loads(res["observations_json"]) if res["observations_json"] else []
-            res["candidates"] = json.loads(res["candidates_json"]) if res["candidates_json"] else []
-            res["evidence_summary"] = json.loads(res["evidence_summary_json"]) if res["evidence_summary_json"] else {}
+            res["demographics"] = json.loads(res["demographics_json"]) if res.get("demographics_json") else None
+            res["observations"] = json.loads(res["observations_json"]) if res.get("observations_json") else []
+            res["candidates"] = json.loads(res["candidates_json"]) if res.get("candidates_json") else []
+            res["evidence_summary"] = json.loads(res["evidence_summary_json"]) if res.get("evidence_summary_json") else {}
+            res["questionnaires"] = json.loads(res["questionnaires_json"]) if res.get("questionnaires_json") else None
+            res["clarifying_responses"] = json.loads(res["clarifying_responses_json"]) if res.get("clarifying_responses_json") else []
+            res["common_differentials"] = json.loads(res["common_differentials_json"]) if res.get("common_differentials_json") else []
+            res["doctor_prep"] = json.loads(res["doctor_prep_json"]) if res.get("doctor_prep_json") else None
             return res
 
     def list_user_screenings(self, user_id: str, limit: int = 50) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
             cur = conn.execute("""
-            SELECT id, user_id, session_date, status, status_message, narrative,
-                   demographics_json, observations_json, candidates_json, evidence_summary_json,
-                   notes, is_completed, created_at
+            SELECT *
             FROM screening_sessions
             WHERE user_id = ?
             ORDER BY created_at DESC
@@ -418,12 +458,17 @@ class DatabaseService:
             result = []
             for r in rows:
                 item = dict(r)
-                item["demographics"] = json.loads(item["demographics_json"]) if item["demographics_json"] else None
-                item["observations"] = json.loads(item["observations_json"]) if item["observations_json"] else []
-                item["candidates"] = json.loads(item["candidates_json"]) if item["candidates_json"] else []
-                item["evidence_summary"] = json.loads(item["evidence_summary_json"]) if item["evidence_summary_json"] else {}
+                item["demographics"] = json.loads(item["demographics_json"]) if item.get("demographics_json") else None
+                item["observations"] = json.loads(item["observations_json"]) if item.get("observations_json") else []
+                item["candidates"] = json.loads(item["candidates_json"]) if item.get("candidates_json") else []
+                item["evidence_summary"] = json.loads(item["evidence_summary_json"]) if item.get("evidence_summary_json") else {}
+                item["questionnaires"] = json.loads(item["questionnaires_json"]) if item.get("questionnaires_json") else None
+                item["clarifying_responses"] = json.loads(item["clarifying_responses_json"]) if item.get("clarifying_responses_json") else []
+                item["common_differentials"] = json.loads(item["common_differentials_json"]) if item.get("common_differentials_json") else []
+                item["doctor_prep"] = json.loads(item["doctor_prep_json"]) if item.get("doctor_prep_json") else None
                 result.append(item)
             return result
+
 
     def delete_screening_session(self, session_id: str, user_id: str) -> bool:
         with self._get_connection() as conn:
