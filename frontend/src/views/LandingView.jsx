@@ -38,7 +38,7 @@ export default function LandingView() {
           Clinexa converts free-text clinical descriptions into structured phenotype evidence and evaluates whether the resulting pattern warrants rare-disease screening.
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
           <button className="btn btn-primary" style={{ padding: '0.85rem 2rem', fontSize: '1.05rem' }} onClick={handleStart}>
             <Stethoscope size={20} />
             Start Guided Screening
@@ -47,6 +47,42 @@ export default function LandingView() {
           <button className="btn btn-secondary" style={{ padding: '0.85rem 2rem', fontSize: '1.05rem' }} onClick={() => setCurrentView('how-it-works')}>
             <BookOpen size={20} />
             How Clinexa Works
+          </button>
+        </div>
+
+        {/* Quick Entry Points (Part 3.A) */}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.875rem', borderTop: '1px solid var(--color-border)', paddingTop: '1.25rem' }}>
+          <button
+            type="button"
+            className="btn btn-text btn-sm"
+            onClick={() => setCurrentView('dashboard')}
+            style={{ color: 'var(--color-primary)', fontWeight: 600 }}
+          >
+            → Personal Dashboard
+          </button>
+          <button
+            type="button"
+            className="btn btn-text btn-sm"
+            onClick={() => setCurrentView('history')}
+            style={{ color: 'var(--color-primary)', fontWeight: 600 }}
+          >
+            → Screening History
+          </button>
+          <button
+            type="button"
+            className="btn btn-text btn-sm"
+            onClick={() => setCurrentView('how-it-works')}
+            style={{ color: 'var(--color-primary)', fontWeight: 600 }}
+          >
+            → How Results Work
+          </button>
+          <button
+            type="button"
+            className="btn btn-text btn-sm"
+            onClick={() => setCurrentView('privacy')}
+            style={{ color: 'var(--color-primary)', fontWeight: 600 }}
+          >
+            → Privacy & Safety
           </button>
         </div>
       </div>

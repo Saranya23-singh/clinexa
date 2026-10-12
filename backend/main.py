@@ -5,6 +5,10 @@ from backend.api.phenotypes import router as phenotypes_router
 from backend.api.diseases import router as diseases_router
 from backend.api.nlp import router as nlp_router
 from backend.api.screening import router as screening_router
+from backend.api.auth import router as auth_router
+from backend.api.sessions import router as sessions_router
+from backend.api.reports import router as reports_router
+from backend.api.companion import router as companion_router
 
 # Configure structured logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -32,6 +36,10 @@ app.include_router(phenotypes_router)
 app.include_router(diseases_router)
 app.include_router(nlp_router)
 app.include_router(screening_router)
+app.include_router(auth_router)
+app.include_router(sessions_router)
+app.include_router(reports_router)
+app.include_router(companion_router)
 
 
 @app.get("/", tags=["health"])

@@ -30,6 +30,10 @@ datasets/Symptoms/Final_Augmented_dataset_Diseases_and_Symptoms.csv
 # Logs & Temporary files
 logs/
 *.log
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
 reports/*
 !reports/.gitkeep
 

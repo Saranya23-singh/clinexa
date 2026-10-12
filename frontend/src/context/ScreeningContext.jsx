@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { screenPatient, analyzeNLP } from '../api/clinexaApi';
+import { screenPatient, analyzeNLP, saveScreeningSession } from '../api/clinexaApi';
 
 const ScreeningContext = createContext();
 
@@ -28,7 +28,7 @@ const INITIAL_DEMO_HISTORY = [
 
 export function ScreeningProvider({ children }) {
   // Navigation / View state
-  const [currentView, setCurrentView] = useState('landing'); // 'landing', 'screening', 'report', 'clinician', 'how-it-works', 'privacy'
+  const [currentView, setCurrentView] = useState('landing'); // 'landing', 'screening', 'dashboard', 'history', 'symptoms', 'profile', 'report', 'clinician', 'how-it-works', 'privacy'
   const [currentStep, setCurrentStep] = useState(1);         // 1: Patient, 2: Symptoms, 3: Extraction Review, 4: Loading, 5: Results, 6: Evidence
 
   // Form & NLP State
@@ -45,10 +45,11 @@ export function ScreeningProvider({ children }) {
   const [clinicalText, setClinicalText] = useState('');
   const [nlpResult, setNlpResult] = useState(null);
   const [screeningResult, setScreeningResult] = useState(null);
+  const [activeSessionId, setActiveSessionId] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState(null);
 
-  // Local Demo History (stored in localStorage)
+  // Local Demo History (stored in localStorage fallback)
   const [localHistory, setLocalHistory] = useState(() => {
     try {
       const saved = localStorage.getItem('clinexa_demo_history');
@@ -88,8 +89,39 @@ export function ScreeningProvider({ children }) {
     setClinicalText('');
     setNlpResult(null);
     setScreeningResult(null);
+    setActiveSessionId(null);
     setError(null);
     setCurrentStep(1);
+  };
+
+  // Load a historical session from database or history view
+  const loadHistoricalSession = (session) => {
+    if (!session) return;
+    
+    if (session.patient_context || session.patientInfo) {
+      setPatientInfo(session.patient_context || session.patientInfo || {});
+    }
+    if (session.narrative) {
+      setClinicalText(session.narrative);
+    }
+    
+    // Construct screening result payload
+    const payload = session.result_payload || session.resultPayload || {
+      screening_status: session.status,
+      status_message: session.status_message || (session.status === 'POTENTIAL_RARE_DISEASE_PATTERN' ? 'Potential Rare-Disease Pattern Identified' : 'No Significant Rare-Disease Pattern Detected'),
+      status_reason: session.status_reason || 'Retrieved from saved clinical records archive.',
+      patient_observations: session.observations || [],
+      candidates: session.candidates || [],
+      evidence_summary: {
+        active_present_phenotypes: (session.observations || []).filter(o => o.status === 'PRESENT' || o.status === 'NORMALIZED').length,
+        negated_phenotypes: (session.observations || []).filter(o => o.status === 'ABSENT').length
+      }
+    };
+    
+    setScreeningResult(payload);
+    setActiveSessionId(session.id || null);
+    setCurrentView('screening');
+    setCurrentStep(5); // Jump directly to Results
   };
 
   // Step 1 -> Step 2 -> Step 3: Run Phase 4 NLP Analysis
@@ -118,10 +150,32 @@ export function ScreeningProvider({ children }) {
       const response = await screenPatient(textToScreen, infoToUse);
       setScreeningResult(response);
       
+      // Auto-save session to backend database
+      let backendSessionId = null;
+      try {
+        const saved = await saveScreeningSession({
+          status: response.screening_status,
+          status_message: response.status_message,
+          status_reason: response.status_reason,
+          narrative: textToScreen,
+          patient_context: infoToUse,
+          observations: response.patient_observations || [],
+          candidates: response.candidates || [],
+          result_payload: response
+        });
+        if (saved && saved.id) {
+          backendSessionId = saved.id;
+          setActiveSessionId(saved.id);
+        }
+      } catch (saveErr) {
+        console.warn('Auto-save to backend database failed or guest mode:', saveErr);
+      }
+
       // Save session to Local Demo History
       const sessionCount = localHistory.length + 1;
+      const assignedId = backendSessionId || `CLX-${String(sessionCount).padStart(3, '0')}`;
       const newSession = {
-        id: `CLX-${String(sessionCount).padStart(3, '0')}`,
+        id: assignedId,
         date: new Date().toISOString().split('T')[0],
         status: response.screening_status,
         age: infoToUse.age || 'Not specified',
@@ -159,10 +213,13 @@ export function ScreeningProvider({ children }) {
     setNlpResult,
     screeningResult,
     setScreeningResult,
+    activeSessionId,
+    setActiveSessionId,
     isAnalyzing,
     error,
     setError,
     resetScreening,
+    loadHistoricalSession,
     runNLP,
     runScreening,
     localHistory,

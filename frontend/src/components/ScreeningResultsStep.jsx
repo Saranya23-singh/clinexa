@@ -1,10 +1,39 @@
 import React, { useState } from 'react';
 import { useScreening } from '../context/ScreeningContext';
-import { CheckCircle, AlertTriangle, AlertCircle, ArrowRight, ArrowLeft, FileText, Layers, Stethoscope, ChevronRight, HelpCircle, Columns } from 'lucide-react';
+import { downloadReportPdf } from '../api/clinexaApi';
+import {
+  CheckCircle,
+  AlertTriangle,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  FileText,
+  Layers,
+  Stethoscope,
+  ChevronRight,
+  HelpCircle,
+  Columns,
+  Download,
+  LayoutDashboard,
+  History,
+  PlusCircle,
+  ShieldAlert,
+  Clock,
+  HeartHandshake,
+  Info
+} from 'lucide-react';
 
 export default function ScreeningResultsStep() {
-  const { screeningResult, setCurrentStep, setCurrentView } = useScreening();
+  const {
+    screeningResult,
+    activeSessionId,
+    setCurrentStep,
+    setCurrentView,
+    resetScreening
+  } = useScreening();
+  
   const [showComparison, setShowComparison] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   if (!screeningResult) {
     return (
@@ -17,19 +46,48 @@ export default function ScreeningResultsStep() {
     );
   }
 
-  const { screening_status, status_message, status_reason, candidates, evidence_summary, patient_observations } = screeningResult;
+  const {
+    screening_status,
+    status_message,
+    status_reason,
+    candidates,
+    evidence_summary,
+    patient_observations
+  } = screeningResult;
 
   const isOutcomeA = screening_status === 'NO_SIGNIFICANT_RARE_DISEASE_PATTERN';
   const isOutcomeB = screening_status === 'INSUFFICIENT_EVIDENCE';
   const isOutcomeC = screening_status === 'POTENTIAL_RARE_DISEASE_PATTERN';
 
-  const presentPhenotypes = (patient_observations || []).filter(o => o.status === 'PRESENT' || o.status === 'NORMALIZED');
-  const absentPhenotypes = (patient_observations || []).filter(o => o.status === 'ABSENT');
+  const presentPhenotypes = (patient_observations || []).filter(
+    o => o.status === 'PRESENT' || o.status === 'NORMALIZED'
+  );
+  const absentPhenotypes = (patient_observations || []).filter(
+    o => o.status === 'ABSENT'
+  );
+
+  const handleDownloadPdf = async () => {
+    setIsDownloadingPdf(true);
+    try {
+      // Use activeSessionId or fallback to the latest session
+      const idToDownload = activeSessionId || 'CLX-001';
+      await downloadReportPdf(idToDownload);
+    } catch (err) {
+      alert('Could not download PDF report: ' + err.message);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const handleStartNew = () => {
+    resetScreening();
+    setCurrentStep(1);
+  };
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: '960px', margin: '0 auto' }}>
       
-      {/* 1. TOP: SCREENING STATUS HEADER (Part 9) */}
+      {/* 1. TOP: SCREENING STATUS HEADER */}
       {isOutcomeA && (
         <div className="status-card-green" style={{ marginBottom: '2rem' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
@@ -93,7 +151,43 @@ export default function ScreeningResultsStep() {
         </div>
       )}
 
-      {/* 2. WHY THIS RESULT? Panel (Part 12) */}
+      {/* QUICK ACTIONS BAR */}
+      <div className="card" style={{ padding: '1rem 1.5rem', marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', backgroundColor: '#ffffff', border: '1px solid var(--color-border)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+          <Clock size={16} />
+          <span>Session Evaluated &amp; Persisted</span>
+          {activeSessionId && <span className="session-id-tag">{activeSessionId}</span>}
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleDownloadPdf}
+            disabled={isDownloadingPdf}
+          >
+            <Download size={15} />
+            {isDownloadingPdf ? 'Generating PDF...' : 'Download Official PDF Report'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setCurrentView('dashboard')}
+          >
+            <LayoutDashboard size={15} />
+            My Dashboard
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => setCurrentView('history')}
+          >
+            <History size={15} />
+            Screening History
+          </button>
+        </div>
+      </div>
+
+      {/* 2. WHY THIS RESULT? Panel */}
       <div className="card" style={{ marginBottom: '2rem', padding: '1.5rem', backgroundColor: 'var(--color-bg-subtle)' }}>
         <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700 }}>
           <HelpCircle size={18} /> Why this result?
@@ -105,26 +199,35 @@ export default function ScreeningResultsStep() {
         </p>
       </div>
 
-      {/* 3. KEY FINDINGS (Part 9) */}
+      {/* 3. KEY FINDINGS */}
       <div className="card" style={{ marginBottom: '2rem', padding: '1.5rem' }}>
-        <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary)', marginBottom: '0.75rem', fontWeight: 700 }}>
-          Key Extracted Phenotypes ({presentPhenotypes.length})
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <h3 style={{ fontSize: '1.1rem', color: 'var(--color-primary)', margin: 0, fontWeight: 700 }}>
+            Key Extracted Phenotypes ({presentPhenotypes.length})
+          </h3>
+          <button
+            type="button"
+            className="btn btn-text btn-sm"
+            onClick={() => setCurrentStep(6)}
+          >
+            View in Evidence Explorer →
+          </button>
+        </div>
         
         {presentPhenotypes.length === 0 ? (
           <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>No normalized present phenotypes.</p>
         ) : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-            {presentPhenotypes.slice(0, 6).map((obs, idx) => (
+            {presentPhenotypes.map((obs, idx) => (
               <span key={idx} className="badge badge-present" style={{ fontSize: '0.85rem', padding: '0.4rem 0.75rem' }}>
-                {obs.hpo_term || obs.original_text} {obs.hpo_id ? `(${obs.hpo_id})` : ''} • IC: {obs.information_content?.toFixed(1) || '0.0'}
+                {obs.hpo_term || obs.original_text} {obs.hpo_id ? `(${obs.hpo_id})` : ''} • IC: {obs.information_content ? obs.information_content.toFixed(1) : '0.0'}
               </span>
             ))}
           </div>
         )}
       </div>
 
-      {/* 4. EVIDENCE BREAKDOWN (Part 9) */}
+      {/* 4. EVIDENCE BREAKDOWN */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '2rem' }}>
         
         {/* SUPPORTING EVIDENCE */}
@@ -155,7 +258,7 @@ export default function ScreeningResultsStep() {
 
       </div>
 
-      {/* 5. CANDIDATE DISEASES & CANDIDATE COMPARISON (Part 9 & Part 10) */}
+      {/* 5. CANDIDATE DISEASES & CANDIDATE COMPARISON */}
       {candidates && candidates.length > 0 ? (
         <div style={{ marginBottom: '2.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -177,7 +280,7 @@ export default function ScreeningResultsStep() {
             )}
           </div>
 
-          {/* CANDIDATE COMPARISON TABLE VIEW (Part 10) */}
+          {/* CANDIDATE COMPARISON TABLE VIEW */}
           {showComparison ? (
             <div className="card" style={{ padding: '0', overflowX: 'auto', marginBottom: '1.5rem' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
@@ -257,14 +360,79 @@ export default function ScreeningResultsStep() {
         </div>
       ) : null}
 
-      {/* 6. Action Bar */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--color-border)' }}>
+      {/* 6. PRECAUTIONS & RECOMMENDED NEXT STEPS SECTION (PART 3.F) */}
+      <div className="card" style={{ marginBottom: '2.5rem', padding: '1.75rem', borderLeft: '4px solid var(--color-secondary)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+          <HeartHandshake size={22} className="text-secondary" />
+          <h3 style={{ margin: 0, color: 'var(--color-primary)', fontSize: '1.2rem', fontWeight: 800 }}>
+            Precautions and Recommended Next Steps
+          </h3>
+        </div>
+
+        <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '1.5rem' }}>
+          This screening is intended to guide conversations with your clinical healthcare provider. The following evidence-grounded steps can help you prepare for a comprehensive medical evaluation:
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '1.5rem' }}>
+          
+          <div style={{ backgroundColor: 'var(--color-bg-app)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+            <h4 style={{ fontSize: '0.95rem', color: 'var(--color-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Stethoscope size={16} /> 1. Medical Specialist Discussion
+            </h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.5', margin: 0 }}>
+              Schedule an in-person appointment with a medical geneticist, neurologist, or rare-disease specialist. Bring the printed Clinexa Clinical Summary to your consultation.
+            </p>
+          </div>
+
+          <div style={{ backgroundColor: 'var(--color-bg-app)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+            <h4 style={{ fontSize: '0.95rem', color: 'var(--color-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <FileText size={16} /> 2. Records to Bring
+            </h4>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.5', margin: 0 }}>
+              Collate prior laboratory bloodwork, metabolic panels, imaging reports (MRI/CT), electrophysiological studies (EMG/EEG), and pediatric developmental records.
+            </p>
+          </div>
+
+          <div style={{ backgroundColor: 'var(--color-bg-app)', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)' }}>
+            <h4 style={{ fontSize: '0.95rem', color: 'var(--color-primary)', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <HelpCircle size={16} /> 3. Questions to Ask Your Doctor
+            </h4>
+            <ul style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.5', margin: 0, paddingLeft: '1.1rem' }}>
+              <li>Do my observed clinical findings warrant targeted exome or genome sequencing?</li>
+              <li>Should a multi-disciplinary panel evaluate these symptoms together?</li>
+              <li>Are there specialized registry or clinical trial networks for this phenotype pattern?</li>
+            </ul>
+          </div>
+
+          <div style={{ backgroundColor: '#fff7ed', padding: '1.25rem', borderRadius: 'var(--radius-md)', border: '1px solid #ffedd5' }}>
+            <h4 style={{ fontSize: '0.95rem', color: '#9a3412', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <ShieldAlert size={16} /> 4. Urgent Red Flag Symptoms
+            </h4>
+            <p style={{ fontSize: '0.85rem', color: '#9a3412', lineHeight: '1.5', margin: 0 }}>
+              Seek immediate emergency medical care if you experience acute neurological deficits, sudden respiratory compromise, intractable seizures, or chest pain.
+            </p>
+          </div>
+
+        </div>
+
+        <div style={{ backgroundColor: 'var(--color-bg-subtle)', padding: '0.85rem 1rem', borderRadius: 'var(--radius-sm)', fontSize: '0.8rem', color: 'var(--text-light)', borderLeft: '3px solid var(--color-primary)' }}>
+          <strong>Academic Provenance:</strong> Phenotype mapping is grounded in the Human Phenotype Ontology (HPO, 2026 release) and Orphanet Clinical Knowledge Base. Candidate ranking scores reflect phenotype Information Content (IC) overlap, not calibrated diagnostic probabilities.
+        </div>
+      </div>
+
+      {/* 7. Action Bar */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--color-border)', flexWrap: 'wrap', gap: '1rem' }}>
         <button className="btn btn-secondary" onClick={() => setCurrentStep(2)}>
           <ArrowLeft size={18} />
           Modify Description
         </button>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button className="btn btn-outline" onClick={handleStartNew}>
+            <PlusCircle size={17} />
+            Start New Screening
+          </button>
+
           <button className="btn btn-outline" onClick={() => setCurrentStep(6)}>
             Evidence Explorer
             <ChevronRight size={18} />
@@ -272,10 +440,21 @@ export default function ScreeningResultsStep() {
 
           <button className="btn btn-primary" onClick={() => setCurrentView('report')}>
             <FileText size={18} />
-            View Printable Clinician Report
+            Printable Clinician Report
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleDownloadPdf}
+            disabled={isDownloadingPdf}
+          >
+            <Download size={18} />
+            {isDownloadingPdf ? 'Generating...' : 'Download Official PDF'}
           </button>
         </div>
       </div>
     </div>
   );
 }
+
